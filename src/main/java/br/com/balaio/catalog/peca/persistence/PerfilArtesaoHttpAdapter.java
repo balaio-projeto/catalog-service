@@ -36,6 +36,6 @@ public class PerfilArtesaoHttpAdapter implements ResolverArtesaoPort {
             // Não expor dados do token nem da resposta remota.
         }
         throw new ErroPecaException(503, "PERFIL_INDISPONIVEL", null,
-                "Não foi possível confirmar o ateliê do artesão.");
+                "Não foi possível confirmar os dados do seu ateliê agora. Tente novamente em alguns instantes.");
     }
 }

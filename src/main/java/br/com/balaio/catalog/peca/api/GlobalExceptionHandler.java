@@ -18,7 +18,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FotoStorageIndisponivelException.class)
     public ResponseEntity<ApiErrorResponse> tratarStorageIndisponivel() {
         return criarResposta(HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_INDISPONIVEL",
-                "Não foi possível acessar o armazenamento de fotos. Tente novamente.");
+                "Não foi possível enviar ou carregar as fotos agora. Tente novamente em alguns instantes.");
     }
 
     @ExceptionHandler(ErroPecaException.class)
@@ -29,12 +29,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> tratarConflito() {
-        return criarResposta(HttpStatus.CONFLICT, "CONFLITO", "Peça já cadastrada; tente novamente.");
+        return criarResposta(HttpStatus.CONFLICT, "CONFLITO", "Esta peça já foi cadastrada. Atualize a página e tente novamente.");
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ApiErrorResponse> tratarBancoIndisponivel() {
-        return criarResposta(HttpStatus.INTERNAL_SERVER_ERROR, "ERRO_INTERNO", "Não foi possível acessar os dados.");
+        return criarResposta(HttpStatus.INTERNAL_SERVER_ERROR, "ERRO_INTERNO", "Não foi possível concluir sua solicitação agora. Tente novamente em alguns instantes.");
     }
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> tratarParametroInvalido(
@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
         return criarResposta(
                 HttpStatus.BAD_REQUEST,
                 "REQUISICAO_INVALIDA",
-                "Dados inválidos."
+                "Confira os dados informados e tente novamente."
         );
     }
 
@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
         return criarResposta(
                 HttpStatus.BAD_REQUEST,
                 "REQUISICAO_INVALIDA",
-                "Dados inválidos."
+                "Confira os dados informados e tente novamente."
         );
     }
 
@@ -66,7 +66,7 @@ public class GlobalExceptionHandler {
                 : detalhe != null && detalhe.contains("preco") ? "preco"
                 : detalhe != null && detalhe.contains("prazoProducaoDias") ? "prazoProducaoDias" : null;
         return ResponseEntity.badRequest().body(new ApiErrorResponse(null,
-                new ErroDetalheResponse("REQUISICAO_INVALIDA", "Dados inválidos.", campo)));
+                new ErroDetalheResponse("REQUISICAO_INVALIDA", "Confira os dados informados e tente novamente.", campo)));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
@@ -76,7 +76,7 @@ public class GlobalExceptionHandler {
         return criarResposta(
                 HttpStatus.NOT_FOUND,
                 "RECURSO_NAO_ENCONTRADO",
-                "Recurso não encontrado."
+                "Não encontramos o conteúdo que você procura."
         );
     }
 

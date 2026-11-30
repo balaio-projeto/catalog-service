@@ -25,7 +25,7 @@ public class ConsultarPecaService {
     public Peca obter(String slug, UUID proprietarioId) {
         return pecas.obter(slug).filter(peca -> visivel(peca, proprietarioId))
                 .orElseThrow(() -> new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null,
-                        "Peça não encontrada."));
+                        "Não encontramos esta peça. Ela pode ter sido removida ou não estar mais disponível."));
     }
 
     public List<Peca> listarPorArtesao(String slug, UUID proprietarioId) {
@@ -35,7 +35,7 @@ public class ConsultarPecaService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<PecaPainel> listarPainel(String slug, UUID proprietarioId) {
         if (proprietarioId == null || !slug.equals("artesao-" + proprietarioId))
-            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Painel disponível apenas ao proprietário.");
+            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Esta peça não pertence ao seu ateliê.");
         var pecasDoDono = pecas.buscarPorArtesao(slug, proprietarioId);
         var reservasDoDono = reservas.consultar(proprietarioId);
         return pecasDoDono.stream().map(peca -> new PecaPainel(peca, reservasDoDono.get(peca.slug()))).toList();
@@ -45,7 +45,7 @@ public class ConsultarPecaService {
     public Peca historico(String slug) {
         return pecas.obter(slug).filter(peca -> "publicada".equals(peca.situacao()))
                 .orElseThrow(() -> new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null,
-                        "Peça não encontrada."));
+                        "Não encontramos esta peça. Ela pode ter sido removida ou não estar mais disponível."));
     }
 
     @Transactional(readOnly = true)

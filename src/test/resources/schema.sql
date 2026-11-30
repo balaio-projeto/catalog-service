@@ -28,7 +28,11 @@ CREATE TABLE pecas (
     proprietario_id UUID,
     criada_em TIMESTAMP WITH TIME ZONE,
     materiais JSON NOT NULL DEFAULT '[]',
-    autentica BOOLEAN NOT NULL DEFAULT FALSE
+    autentica BOOLEAN NOT NULL DEFAULT FALSE,
+    altura_cm NUMERIC(6, 2),
+    largura_cm NUMERIC(6, 2),
+    profundidade_cm NUMERIC(6, 2),
+    peso_gramas INTEGER
 );
 
 CREATE TABLE peca_fotos (

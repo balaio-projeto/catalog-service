@@ -195,7 +195,7 @@ class PecasControllerIntegrationTest extends CatalogJwtTestSupport {
         Map erro = (Map) corpo.get("erro");
         assertThat(erro)
                 .containsEntry("codigo", "REQUISICAO_INVALIDA")
-                .containsEntry("mensagem", "Dados inválidos.");
+                .containsEntry("mensagem", "Confira os dados informados e tente novamente.");
     }
 
     @Test
@@ -215,7 +215,7 @@ class PecasControllerIntegrationTest extends CatalogJwtTestSupport {
         Map erro = (Map) corpo.get("erro");
         assertThat(erro)
                 .containsEntry("codigo", "RECURSO_NAO_ENCONTRADO")
-                .containsEntry("mensagem", "Recurso não encontrado.");
+                .containsEntry("mensagem", "Não encontramos o conteúdo que você procura.");
     }
 
     @Test
@@ -505,6 +505,45 @@ class PecasControllerIntegrationTest extends CatalogJwtTestSupport {
         var resposta = requisitar(HttpMethod.POST, "/api/v1/pecas", token(dono, "artesao"), payload, Map.class);
         assertThat(resposta.getStatusCode().value()).isEqualTo(400);
         assertThat((Map) resposta.getBody().get("erro")).containsEntry("campo", "materiais");
+    }
+
+    @Test
+    void gravaEditaPreservaELimpaMedidasEPeso() {
+        UUID dono = UUID.randomUUID();
+        when(artesaos.resolver(org.mockito.ArgumentMatchers.eq(dono), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("artesao-" + dono);
+        String jwt = token(dono, "artesao");
+        var payload = new java.util.HashMap<String, Object>(dados("publicada", 100));
+        var medidas = new java.util.HashMap<String, Object>();
+        medidas.put("alturaCm", 20);
+        medidas.put("larguraCm", 15.5);
+        medidas.put("profundidadeCm", null);
+        medidas.put("pesoGramas", 850);
+        payload.put("medidas", medidas);
+
+        var criada = requisitar(HttpMethod.POST, "/api/v1/pecas", jwt, payload, Map.class);
+        assertThat(criada.getStatusCode().value()).isEqualTo(201);
+        Map gravadas = (Map) ((Map) http.getForEntity("/api/v1/pecas/vaso-do-sertao", Map.class)
+                .getBody().get("dados")).get("medidas");
+        assertThat(new BigDecimal(String.valueOf(gravadas.get("alturaCm")))).isEqualByComparingTo("20");
+        assertThat(new BigDecimal(String.valueOf(gravadas.get("larguraCm")))).isEqualByComparingTo("15.5");
+        assertThat(gravadas.get("profundidadeCm")).isNull();
+        assertThat(gravadas.get("pesoGramas")).isEqualTo(850);
+
+        var semAlterarMedidas = requisitar(HttpMethod.PATCH, "/api/v1/pecas/vaso-do-sertao", jwt,
+                Map.of("nome", "Vaso do Sertão"), Map.class);
+        assertThat(((Map) ((Map) semAlterarMedidas.getBody().get("dados")).get("medidas")).get("pesoGramas"))
+                .isEqualTo(850);
+
+        var invalida = requisitar(HttpMethod.PATCH, "/api/v1/pecas/vaso-do-sertao", jwt,
+                Map.of("medidas", Map.of("alturaCm", 900)), Map.class);
+        assertThat(invalida.getStatusCode().value()).isEqualTo(400);
+        assertThat((Map) invalida.getBody().get("erro")).containsEntry("campo", "alturaCm");
+
+        var limpa = requisitar(HttpMethod.PATCH, "/api/v1/pecas/vaso-do-sertao", jwt,
+                Map.of("medidas", Map.of()), Map.class);
+        assertThat(limpa.getStatusCode().value()).isEqualTo(200);
+        assertThat((Map) limpa.getBody().get("dados")).doesNotContainKey("medidas");
     }
 
     @Test
