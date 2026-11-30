@@ -37,6 +37,6 @@ public class ArquivosPecaController {
     }
 
     private ErroPecaException naoEncontrada() {
-        return new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null, "Foto não encontrada.");
+        return new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null, "Não encontramos esta foto.");
     }
 }

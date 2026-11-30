@@ -72,13 +72,13 @@ public class PecasController {
 
     private UUID exigirModificador(Jwt jwt) {
         if (jwt == null || !java.util.Set.of("artesao", "administrador", "admin").contains(jwt.getClaimAsString("papel")))
-            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Operação permitida apenas ao proprietário ou administrador.");
+            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Apenas o ateliê responsável por esta peça ou a administração pode fazer esta alteração.");
         return UUID.fromString(jwt.getSubject());
     }
 
     private UUID exigirArtesao(Jwt jwt) {
         if (jwt == null || !"artesao".equals(jwt.getClaimAsString("papel")))
-            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Operação permitida apenas a artesãos.");
+            throw new ErroPecaException(403, "SEM_PERMISSAO", null, "Apenas contas de artesão podem cadastrar e gerenciar peças.");
         return UUID.fromString(jwt.getSubject());
     }
 

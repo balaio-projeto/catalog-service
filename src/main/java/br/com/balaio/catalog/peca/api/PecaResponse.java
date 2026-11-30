@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import br.com.balaio.catalog.peca.domain.Peca;
 import br.com.balaio.catalog.peca.domain.FotoPeca;
+import br.com.balaio.catalog.peca.domain.MedidasPeca;
 import br.com.balaio.catalog.peca.domain.PecaPainel;
 import java.util.Locale;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -31,6 +32,7 @@ public record PecaResponse(
         List<String> materiais,
         boolean autentica,
         String inativadoEm,
+        @JsonInclude(JsonInclude.Include.NON_NULL) MedidasPeca medidas,
         @JsonInclude(JsonInclude.Include.NON_NULL) String vendidaEmPedido,
         @JsonInclude(JsonInclude.Include.NON_NULL) String estadoVenda) {
 
@@ -64,6 +66,7 @@ public record PecaResponse(
                 peca.fotos().stream().map(FotoPeca::id).toList(),
                 peca.criadaEm() == null ? null : peca.criadaEm().toString(),
                 peca.materiais(), peca.autentica(),
-                peca.inativadoEm() == null ? null : peca.inativadoEm().toString(), pedido, estadoVenda);
+                peca.inativadoEm() == null ? null : peca.inativadoEm().toString(),
+                peca.medidas().vazias() ? null : peca.medidas(), pedido, estadoVenda);
     }
 }

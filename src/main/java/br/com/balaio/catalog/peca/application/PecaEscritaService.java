@@ -22,6 +22,7 @@ import br.com.balaio.catalog.peca.application.port.out.ResolverArtesaoPort;
 import br.com.balaio.catalog.peca.application.port.in.CriarPecaUseCase;
 import br.com.balaio.catalog.peca.application.port.in.AtualizarPecaUseCase;
 import br.com.balaio.catalog.peca.domain.FotoPeca;
+import br.com.balaio.catalog.peca.domain.MedidasPeca;
 import br.com.balaio.catalog.peca.domain.Peca;
 import br.com.balaio.catalog.peca.application.port.out.ConsultarReferenciasPort;
 
@@ -32,6 +33,10 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
     private static final BigDecimal DESCONTO_MAXIMO = new BigDecimal("90");
     private static final BigDecimal CEM = new BigDecimal("100");
     private static final BigDecimal MENOR_PRECO_PUBLICADO = new BigDecimal("0.01");
+    private static final BigDecimal MEDIDA_MINIMA_CM = new BigDecimal("0.1");
+    private static final BigDecimal MEDIDA_MAXIMA_CM = new BigDecimal("500");
+    private static final BigDecimal PESO_MINIMO_GRAMAS = BigDecimal.ONE;
+    private static final BigDecimal PESO_MAXIMO_GRAMAS = new BigDecimal("100000");
     private final GerenciarPecasPort pecas;
     private final ResolverArtesaoPort artesaos;
     private final ConsultarReferenciasPort referencias;
@@ -68,11 +73,11 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         var atual = pecas.obter(slug).orElseThrow(this::naoEncontrado);
         exigirProprietario(atual, contaId);
         if (atual.inativadoEm() != null || pecas.possuiReservaAtiva(slug))
-            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Peça indisponível para edição.");
+            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Esta peça não pode ser editada agora porque está reservada ou inativa.");
         if (alteracoes == null)
-            alteracoes = new DadosPeca(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            alteracoes = new DadosPeca(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         if (alteracoes.inativadoEm() != null)
-            throw ErroPecaException.invalido("inativadoEm", "Campo protegido.");
+            throw ErroPecaException.invalido("inativadoEm", "Este campo não pode ser alterado.");
         var dados = validar(new DadosPeca(
                 escolher(alteracoes.nome(), atual.nome()),
                 escolher(alteracoes.tecnica(), atual.tecnica()),
@@ -89,7 +94,8 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
                                 ? null : atual.prazoProducaoDias() == null
                                         ? null : BigDecimal.valueOf(atual.prazoProducaoDias()),
                 escolher(alteracoes.situacao(), atual.situacao()),
-                alteracoes.fotos(), null));
+                alteracoes.fotos(), null,
+                alteracoes.medidas() != null ? alteracoes.medidas() : recebidas(atual.medidas())));
         var fotos = dados.fotos() == null ? null : prepararFotos(dados.fotos(), atual.fotos());
         var ciclo = new Ciclo(atual.criadaEm(), atual.inativadoEm(), atual.ordemCatalogo());
         var avaliacoes = new Avaliacoes(atual.avaliacao(), atual.totalAvaliacoes());
@@ -106,7 +112,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         var atual = pecas.obter(slug).orElseThrow(this::naoEncontrado);
         exigirProprietario(atual, contaId);
         if (pecas.possuiReservaAtiva(slug))
-            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Peça reservada ou vendida não pode ser excluída.");
+            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Esta peça está reservada ou já foi vendida e não pode ser excluída.");
         if (atual.inativadoEm() != null) return atual;
         return pecas.salvar(comInativacao(atual, OffsetDateTime.now(ZoneOffset.UTC)), null);
     }
@@ -118,7 +124,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         var atual = pecas.obter(slug).orElseThrow(this::naoEncontrado);
         exigirProprietario(atual, contaId);
         if (pecas.possuiReservaAtiva(slug))
-            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Peça reservada ou vendida não pode ser reativada.");
+            throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Esta peça está reservada ou já foi vendida e não pode ser reativada.");
         if (atual.inativadoEm() == null) return atual;
         return pecas.salvar(comInativacao(atual, null), null);
     }
@@ -129,7 +135,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
                 atual.prazoProducaoDias(), atual.historia(), atual.imagem(), atual.avaliacao(),
                 atual.totalAvaliacoes(), atual.situacao(), inativadoEm,
                 atual.ordemCatalogo(), atual.proprietarioId(), atual.criadaEm(), atual.fotos(),
-                atual.materiais(), atual.autentica());
+                atual.materiais(), atual.autentica(), atual.medidas());
     }
 
     private void exigirProprietario(Peca peca, UUID contaId) {
@@ -151,7 +157,40 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
                 dados.prazoProducaoDias() == null ? null : dados.prazoProducaoDias().intValueExact(),
                 dados.historia(), imagem, avaliacoes.media(), avaliacoes.total(), dados.situacao(),
                 ciclo.inativadoEm(), ciclo.ordem(), dono, ciclo.criadaEm(), metadados,
-                dados.materiais(), autentica(dados.tecnica(), dados.materiais(), dados.historia()));
+                dados.materiais(), autentica(dados.tecnica(), dados.materiais(), dados.historia()),
+                medidas(dados.medidas()));
+    }
+
+    private static DadosPeca.MedidasRecebidas recebidas(MedidasPeca medidas) {
+        return new DadosPeca.MedidasRecebidas(medidas.alturaCm(), medidas.larguraCm(), medidas.profundidadeCm(),
+                medidas.pesoGramas() == null ? null : BigDecimal.valueOf(medidas.pesoGramas()));
+    }
+
+    private static MedidasPeca medidas(DadosPeca.MedidasRecebidas recebidas) {
+        if (recebidas == null) return MedidasPeca.VAZIAS;
+        return new MedidasPeca(recebidas.alturaCm(), recebidas.larguraCm(), recebidas.profundidadeCm(),
+                recebidas.pesoGramas() == null ? null : recebidas.pesoGramas().intValueExact());
+    }
+
+    static DadosPeca.MedidasRecebidas validarMedidas(DadosPeca.MedidasRecebidas medidas) {
+        if (medidas == null) return null;
+        var altura = validarMedida(medidas.alturaCm(), "alturaCm", "a altura");
+        var largura = validarMedida(medidas.larguraCm(), "larguraCm", "a largura");
+        var profundidade = validarMedida(medidas.profundidadeCm(), "profundidadeCm", "a profundidade ou o comprimento");
+        BigDecimal peso = medidas.pesoGramas();
+        if (peso != null && (peso.stripTrailingZeros().scale() > 0
+                || peso.compareTo(PESO_MINIMO_GRAMAS) < 0 || peso.compareTo(PESO_MAXIMO_GRAMAS) > 0))
+            throw ErroPecaException.invalido("pesoGramas", "Informe o peso em gramas, número inteiro entre 1 e 100.000.");
+        return new DadosPeca.MedidasRecebidas(altura, largura, profundidade,
+                peso == null ? null : peso.stripTrailingZeros().setScale(0));
+    }
+
+    private static BigDecimal validarMedida(BigDecimal valor, String campo, String descricao) {
+        if (valor == null) return null;
+        if (valor.stripTrailingZeros().scale() > 2 || valor.compareTo(MEDIDA_MINIMA_CM) < 0
+                || valor.compareTo(MEDIDA_MAXIMA_CM) > 0)
+            throw ErroPecaException.invalido(campo, "Informe " + descricao + " em centímetros, entre 0,1 e 500, com até 2 casas decimais.");
+        return valor.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private boolean autentica(String tecnica, List<String> materiais, List<String> historia) {
@@ -161,7 +200,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
     }
 
     private DadosPeca validar(DadosPeca entrada) {
-        if (entrada == null) throw ErroPecaException.invalido(null, "Dados da peça inválidos.");
+        if (entrada == null) throw ErroPecaException.invalido(null, "Confira os dados da peça e tente novamente.");
         String nome = entrada.nome() == null ? "" : entrada.nome().strip();
         if (nome.isEmpty() || nome.length() > 120) throw ErroPecaException.invalido("nome", "Informe um nome de até 120 caracteres.");
         var valores = referencias.consultar();
@@ -171,7 +210,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         referencia(entrada.tipo(), valores.tipos(), "tipo");
         var historia = entrada.historia() == null ? List.<String>of() : entrada.historia();
         if (historia.stream().anyMatch(t -> t == null) || String.join("\n", historia).length() > 4000)
-            throw ErroPecaException.invalido("historia", "História da peça inválida.");
+            throw ErroPecaException.invalido("historia", "A história da peça deve ter até 4.000 caracteres.");
         var materiais = entrada.materiais() == null ? List.<String>of()
                 : entrada.materiais().stream().map(m -> m == null ? null : m.strip()).toList();
         if (materiais.size() > 50 || materiais.stream().anyMatch(m -> m == null || m.isEmpty() || m.length() > 120)
@@ -179,23 +218,24 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
             throw ErroPecaException.invalido("materiais", "Informe até 50 materiais válidos, sem repetição e com até 120 caracteres.");
         String situacao = entrada.situacao() == null ? "publicada" : entrada.situacao();
         if (!Set.of("rascunho", "publicada").contains(situacao))
-            throw ErroPecaException.invalido("situacao", "Situação da peça inválida.");
+            throw ErroPecaException.invalido("situacao", "Escolha se a peça será salva como rascunho ou publicada.");
         BigDecimal preco = entrada.preco() == null ? BigDecimal.ZERO : entrada.preco();
         if (preco.compareTo(BigDecimal.ZERO) < 0 || preco.compareTo(new BigDecimal("1000000")) > 0
                 || preco.stripTrailingZeros().scale() > 2
                 || (situacao.equals("publicada") && preco.signum() == 0))
-            throw ErroPecaException.invalido("preco", "Preço inválido para a situação da peça.");
+            throw ErroPecaException.invalido("preco", "Informe um preço de até R$ 1.000.000,00, com até 2 casas decimais. Para publicar, o preço precisa ser maior que zero.");
         BigDecimal desconto = validarDesconto(entrada.desconto(), preco, situacao);
         String disponibilidade = entrada.disponibilidade() == null ? "disponivel" : entrada.disponibilidade();
         if (!Set.of("disponivel", "unica", "encomenda").contains(disponibilidade))
-            throw ErroPecaException.invalido("disponibilidade", "Disponibilidade inválida.");
+            throw ErroPecaException.invalido("disponibilidade", "Escolha uma disponibilidade válida para a peça.");
         BigDecimal prazo = entrada.prazoProducaoDias();
         if ((prazo != null && (prazo.stripTrailingZeros().scale() > 0
                 || prazo.compareTo(BigDecimal.ONE) < 0 || prazo.compareTo(new BigDecimal("120")) > 0))
                 || (situacao.equals("publicada") && disponibilidade.equals("encomenda") && prazo == null))
-            throw ErroPecaException.invalido("prazoProducaoDias", "Informe prazoProducaoDias entre 1 e 120 dias.");
+            throw ErroPecaException.invalido("prazoProducaoDias", "Informe um prazo de produção entre 1 e 120 dias.");
         return new DadosPeca(nome, entrada.tecnica(), entrada.territorio(), entrada.categoria(), entrada.tipo(),
-                historia, materiais, preco, desconto, disponibilidade, prazo, situacao, entrada.fotos(), null);
+                historia, materiais, preco, desconto, disponibilidade, prazo, situacao, entrada.fotos(), null,
+                validarMedidas(entrada.medidas()));
     }
 
     private BigDecimal validarDesconto(BigDecimal recebido, BigDecimal preco, String situacao) {
@@ -212,7 +252,17 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
     }
 
     private void referencia(String valor, List<String> valores, String campo) {
-        if (valor == null || !valores.contains(valor)) throw ErroPecaException.invalido(campo, "Escolha um valor válido para " + campo + ".");
+        if (valor == null || !valores.contains(valor)) throw ErroPecaException.invalido(campo, "Escolha " + rotuloReferencia(campo) + " na lista.");
+    }
+
+    private static String rotuloReferencia(String campo) {
+        return switch (campo) {
+            case "tecnica" -> "a técnica";
+            case "territorio" -> "o território";
+            case "categoria" -> "a categoria";
+            case "tipo" -> "o tipo de peça";
+            default -> "uma opção válida";
+        };
     }
 
     private List<GerenciarPecasPort.FotoGravacao> prepararFotos(List<DadosPeca.FotoRecebida> recebidas,
@@ -225,7 +275,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         for (var foto : recebidas) {
             if (foto == null || foto.id() == null || foto.id().isBlank() || foto.id().length() > 160
                     || !ids.add(foto.id()) || foto.url() == null)
-                throw ErroPecaException.invalido("fotos", "Fotos inválidas.");
+                throw ErroPecaException.invalido("fotos", "Não foi possível ler as fotos enviadas. Envie arquivos JPG, PNG ou WebP de até 5 MB.");
             String nome = foto.nome() == null ? "" : foto.nome().strip();
             if (nome.length() > 200) nome = nome.substring(0, 200);
             var matcher = DATA_URI.matcher(foto.url());
@@ -235,7 +285,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
             if (matcher.matches()) {
                 formato = matcher.group(1);
                 try { bytes = Base64.getDecoder().decode(matcher.group(2)); }
-                catch (IllegalArgumentException exception) { throw ErroPecaException.invalido("fotos", "Foto em base64 inválida."); }
+                catch (IllegalArgumentException exception) { throw ErroPecaException.invalido("fotos", "Não foi possível ler uma das fotos. Envie novamente em JPG, PNG ou WebP."); }
                 if (bytes.length == 0 || bytes.length > 5 * 1024 * 1024 || !assinaturaValida(formato, bytes))
                     throw ErroPecaException.invalido("fotos", "Cada foto deve ser JPG, PNG ou WebP de até 5 MB.");
                 String extensao = formato.equals("jpeg") ? "jpg" : formato;
@@ -243,7 +293,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
             } else {
                 var anterior = anteriores.stream().filter(a -> a.id().equals(foto.id()) && a.url().equals(foto.url())).findFirst();
                 if (anterior.isEmpty() || !URL_FOTO.matcher(foto.url()).matches())
-                    throw ErroPecaException.invalido("fotos", "Foto existente inválida.");
+                    throw ErroPecaException.invalido("fotos", "Uma das fotos atuais não foi encontrada. Atualize a página e tente novamente.");
                 url = foto.url();
             }
             resultado.add(new GerenciarPecasPort.FotoGravacao(new FotoPeca(foto.id(), nome, url, ordem++), formato, bytes));
@@ -266,6 +316,6 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
     }
 
     private ErroPecaException naoEncontrado() {
-        return new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null, "Peça não encontrada.");
+        return new ErroPecaException(404, "RECURSO_NAO_ENCONTRADO", null, "Não encontramos esta peça. Ela pode ter sido removida ou não estar mais disponível.");
     }
 }

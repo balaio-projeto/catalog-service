@@ -56,7 +56,7 @@ public class ReservaService {
                         (UUID) rs.getObject("proprietario_id"),
                         rs.getString("disponibilidade"), rs.getString("situacao"),
                         rs.getObject("inativado_em", OffsetDateTime.class)), comando.slug()).stream().findFirst()
-                .orElseThrow(() -> erro(404, "RECURSO_NAO_ENCONTRADO", "Peça não encontrada."));
+                .orElseThrow(() -> erro(404, "RECURSO_NAO_ENCONTRADO", "Não encontramos esta peça. Ela pode ter sido removida ou não estar mais disponível."));
         boolean expirou = expirarDaPeca(peca.slug());
         var anterior = buscarPorPedido(comando.pedidoId(), comando.slug());
         if (anterior != null) {

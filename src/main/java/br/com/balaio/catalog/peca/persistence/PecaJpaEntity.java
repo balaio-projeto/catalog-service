@@ -13,6 +13,7 @@ import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import br.com.balaio.catalog.peca.domain.MedidasPeca;
 import br.com.balaio.catalog.peca.domain.Peca;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -94,6 +95,18 @@ public class PecaJpaEntity {
     @Column(nullable = false)
     private boolean autentica;
 
+    @Column(name = "altura_cm", precision = 6, scale = 2)
+    private BigDecimal alturaCm;
+
+    @Column(name = "largura_cm", precision = 6, scale = 2)
+    private BigDecimal larguraCm;
+
+    @Column(name = "profundidade_cm", precision = 6, scale = 2)
+    private BigDecimal profundidadeCm;
+
+    @Column(name = "peso_gramas")
+    private Integer pesoGramas;
+
     @Formula("round(preco * (1 - desconto / 100.0), 2)")
     private BigDecimal precoComDesconto;
 
@@ -124,6 +137,10 @@ public class PecaJpaEntity {
         entity.criadaEm = peca.criadaEm();
         entity.materiais = peca.materiais();
         entity.autentica = peca.autentica();
+        entity.alturaCm = peca.medidas().alturaCm();
+        entity.larguraCm = peca.medidas().larguraCm();
+        entity.profundidadeCm = peca.medidas().profundidadeCm();
+        entity.pesoGramas = peca.medidas().pesoGramas();
         entity.textoBusca = normalizarTexto(String.join(" ", peca.nome(), peca.artesao(), peca.territorio(),
                 peca.tecnica(), peca.categoria(), peca.tipo(), String.join(" ", peca.historia())));
         return entity;
@@ -133,7 +150,8 @@ public class PecaJpaEntity {
         return new Peca(slug, nome, artesao, territorio, tecnica, categoria, tipo, preco, desconto,
                 disponibilidade, prazoProducaoDias, historia == null ? List.of() : Arrays.asList(historia.clone()),
                 imagem, avaliacao, totalAvaliacoes, situacao, inativadoEm, ordemCatalogo,
-                proprietarioId, criadaEm, List.of(), materiais, autentica);
+                proprietarioId, criadaEm, List.of(), materiais, autentica,
+                new MedidasPeca(alturaCm, larguraCm, profundidadeCm, pesoGramas));
     }
 
     private static String normalizarTexto(String texto) {
