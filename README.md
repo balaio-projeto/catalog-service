@@ -109,6 +109,17 @@ Para antecipar crescimento, a tabela `pecas` foi copiada para um PostgreSQL 18 d
 
 Decisão: **cache não é necessário nesta etapa**. O p95 atual fica cerca de 10 vezes abaixo da meta e, mesmo com volume ~700 vezes maior, a soma de contagem e página fica abaixo de 100 ms. Redis não foi adicionado ao Compose nem como dependência. Se o catálogo crescer a ponto de a busca por texto ou a faixa de preço passarem da meta, o próximo passo é índice (trigrama em `texto_busca` ou índice de expressão no preço final), ainda sem cache. Para repetir a medição, use o mesmo roteiro: N requisições sequenciais a `GET /api/v1/pecas` pelo gateway, calculando p50/p95/p99.
 
+### Cache Redis da vitrine (atualização de 02/12/2026)
+
+A decisão acima foi revista no [ADR-008](https://github.com/balaio-projeto/platform/blob/develop/docs/adr/adr-008-adotar-cache-redis-na-vitrine-do-catalogo.md). Sob carga concorrente (50 usuários, 21 mil peças), o p95 da vitrine chegava a 217 ms. A disciplina de Desenvolvimento Web também exige cache em ponto crítico.
+
+- **O que entra no cache:** `GET /api/v1/pecas` sem busca por texto (60 s) e `GET /api/v1/pecas/{slug}/relacionadas` (120 s), no Redis.
+- **Limpeza:** as duas caches são esvaziadas depois do commit de qualquer escrita que muda a vitrine (peça criada, editada, inativada ou reativada; reserva criada, liberada ou expirada).
+- **Variáveis:** `CATALOG_CACHE_ENABLED` (padrão `false`), `CATALOG_REDIS_HOST`, `CATALOG_REDIS_PORT`, `CATALOG_CACHE_VITRINE_TTL` e `CATALOG_CACHE_RELACIONADAS_TTL`. Senha, se houver, em `SPRING_DATA_REDIS_PASSWORD`.
+- **Sem Redis:** se o Redis cair, o serviço registra um aviso e segue pelo banco. O health check não depende dele.
+- **Resultado medido:** com 50 usuários, o p95 caiu de 216,8 ms para 21,3 ms, e a vazão subiu de cerca de 320 para cerca de 3.100 requisições por segundo. O roteiro e os dados estão no ADR-008 e em `platform/docs/benchmark/cache/`.
+- **Testes:** `CacheVitrineSemRedisTest` roda sempre. `CacheVitrineRedisTest` precisa de Docker e de `CATALOG_REDIS_TEST=true`.
+
 ### Escrita
 
 `POST /api/v1/pecas` recebe `nome`, `tecnica`, `territorio`, `categoria`, `tipo`, `historia` (lista de textos), `preco`, `disponibilidade`, `prazoProducaoDias`, `situacao` e `fotos` (lista ordenada de `{id,nome,url}`). `situacao` aceita `rascunho` e `publicada`. O preço vai de zero a R$ 1.000.000,00; publicação exige preço maior que zero. `encomenda` publicada exige prazo inteiro de 1 a 120 dias; rascunho segue a regra da Fake API e pode ficar sem prazo. Fotos novas devem ser data URI JPG/PNG/WebP com até 5 MB por arquivo; até cinco fotos são aceitas. O serviço grava os bytes em tabela própria e retorna URLs estáveis. A primeira foto vira `imagem`. A resposta é `201 {"dados":{...},"erro":null}`. Slugs homônimos recebem sufixos `-2`, `-3` etc.
