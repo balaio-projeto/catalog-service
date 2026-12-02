@@ -13,11 +13,20 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  data:
+    redis:
+      host: ${CATALOG_REDIS_HOST:localhost}
+      port: ${CATALOG_REDIS_PORT:6379}
+      timeout: 300ms
+      connect-timeout: 300ms
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  health:
+    redis:
+      enabled: false
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -25,6 +34,10 @@ balaio:
   internal:
     token: ${BALAIO_INTERNAL_TOKEN:}
   catalog:
+    cache:
+      enabled: ${CATALOG_CACHE_ENABLED:false}
+      vitrine-ttl: ${CATALOG_CACHE_VITRINE_TTL:60s}
+      relacionadas-ttl: ${CATALOG_CACHE_RELACIONADAS_TTL:120s}
     storage:
       enabled: ${CATALOG_S3_ENABLED:false}
       endpoint: ${CATALOG_S3_ENDPOINT:http://localhost:8333}

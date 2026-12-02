@@ -12,13 +12,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.balaio.catalog.peca.application.ErroPecaException;
+import br.com.balaio.catalog.peca.application.port.out.InvalidarVitrinePort;
 
 @Service
 public class ReservaService {
     private final JdbcTemplate jdbc;
+    private final InvalidarVitrinePort vitrine;
 
-    public ReservaService(JdbcTemplate jdbc) {
+    public ReservaService(JdbcTemplate jdbc, InvalidarVitrinePort vitrine) {
         this.jdbc = jdbc;
+        this.vitrine = vitrine;
     }
 
     public record Criar(String pedidoId, String slug, String chave) { }
@@ -72,6 +75,7 @@ public class ReservaService {
         jdbc.update("INSERT INTO reservas_peca(id, pedido_id, slug, preco, artesao, proprietario_id, chave, estado, expira_em) VALUES (?, ?, ?, ?, ?, ?, ?, 'RESERVADA', ?)",
                 id, comando.pedidoId(), comando.slug(), peca.preco(), peca.artesao(), peca.proprietarioId(), comando.chave(), expiraEm);
         jdbc.update("UPDATE pecas SET inativado_em = now() WHERE slug = ?", comando.slug());
+        vitrine.invalidarAposCommit();
         // Usa a precisão persistida de expira_em também na primeira resposta, como nos replays.
         return resposta(buscarPorId(id));
     }
@@ -92,6 +96,7 @@ public class ReservaService {
             jdbc.update("UPDATE pecas SET inativado_em = NULL WHERE slug = ? AND situacao = 'publicada' "
                     + "AND NOT EXISTS (SELECT 1 FROM reservas_peca WHERE slug = ? AND id <> ? "
                     + "AND estado IN ('RESERVADA', 'CONSUMIDA'))", slug, slug, id);
+            vitrine.invalidarAposCommit();
             reserva = new Linha(reserva.id(), reserva.pedidoId(), reserva.slug(), reserva.preco(), reserva.artesao(),
                     reserva.proprietarioId(), reserva.chave(), "LIBERADA", reserva.expiraEm());
         }
@@ -138,7 +143,10 @@ public class ReservaService {
 
     private boolean expirarDaPeca(String slug) {
         int alteradas = jdbc.update("UPDATE reservas_peca SET estado = 'EXPIRADA' WHERE slug = ? AND estado = 'RESERVADA' AND expira_em <= now()", slug);
-        if (alteradas > 0) jdbc.update("UPDATE pecas SET inativado_em = NULL WHERE slug = ?", slug);
+        if (alteradas > 0) {
+            jdbc.update("UPDATE pecas SET inativado_em = NULL WHERE slug = ?", slug);
+            vitrine.invalidarAposCommit();
+        }
         return alteradas > 0;
     }
 

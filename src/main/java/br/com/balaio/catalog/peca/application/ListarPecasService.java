@@ -1,5 +1,6 @@
 package br.com.balaio.catalog.peca.application;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import br.com.balaio.catalog.peca.application.port.in.ListarPecasUseCase;
@@ -20,6 +21,9 @@ public class ListarPecasService implements ListarPecasUseCase {
     }
 
     @Override
+    @Cacheable(cacheNames = CachesCatalogo.VITRINE,
+            condition = "#filtroSolicitado.q() == null || #filtroSolicitado.q().isBlank()",
+            key = "#filtroSolicitado + '|' + #paginaSolicitada + '|' + #tamanhoSolicitado + '|' + #ordenacao")
     public PaginaPecas listar(FiltroCatalogo filtroSolicitado, Integer paginaSolicitada, Integer tamanhoSolicitado,
             OrdenacaoCatalogo ordenacao) {
         validarFaixaDePreco(filtroSolicitado);
