@@ -201,41 +201,80 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
 
     private DadosPeca validar(DadosPeca entrada) {
         if (entrada == null) throw ErroPecaException.invalido(null, "Confira os dados da peça e tente novamente.");
-        String nome = entrada.nome() == null ? "" : entrada.nome().strip();
-        if (nome.isEmpty() || nome.length() > 120) throw ErroPecaException.invalido("nome", "Informe um nome de até 120 caracteres.");
+        String nome = validarNome(entrada.nome());
+        validarReferencias(entrada);
+        var historia = validarHistoria(entrada.historia());
+        var materiais = validarMateriais(entrada.materiais());
+        String situacao = validarSituacao(entrada.situacao());
+        BigDecimal preco = validarPreco(entrada.preco(), situacao);
+        BigDecimal desconto = validarDesconto(entrada.desconto(), preco, situacao);
+        String disponibilidade = validarDisponibilidade(entrada.disponibilidade());
+        BigDecimal prazo = validarPrazo(entrada.prazoProducaoDias(), situacao, disponibilidade);
+        return new DadosPeca(nome, entrada.tecnica(), entrada.territorio(), entrada.categoria(), entrada.tipo(),
+                historia, materiais, preco, desconto, disponibilidade, prazo, situacao, entrada.fotos(), null,
+                validarMedidas(entrada.medidas()));
+    }
+
+    private String validarNome(String recebido) {
+        String nome = recebido == null ? "" : recebido.strip();
+        if (nome.isEmpty() || nome.length() > 120)
+            throw ErroPecaException.invalido("nome", "Informe um nome de até 120 caracteres.");
+        return nome;
+    }
+
+    private void validarReferencias(DadosPeca entrada) {
         var valores = referencias.consultar();
         referencia(entrada.tecnica(), valores.tecnicas(), "tecnica");
         referencia(entrada.territorio(), valores.territorios(), "territorio");
         referencia(entrada.categoria(), valores.categorias(), "categoria");
         referencia(entrada.tipo(), valores.tipos(), "tipo");
-        var historia = entrada.historia() == null ? List.<String>of() : entrada.historia();
+    }
+
+    private List<String> validarHistoria(List<String> recebida) {
+        var historia = recebida == null ? List.<String>of() : recebida;
         if (historia.stream().anyMatch(t -> t == null) || String.join("\n", historia).length() > 4000)
             throw ErroPecaException.invalido("historia", "A história da peça deve ter até 4.000 caracteres.");
-        var materiais = entrada.materiais() == null ? List.<String>of()
-                : entrada.materiais().stream().map(m -> m == null ? null : m.strip()).toList();
+        return historia;
+    }
+
+    private List<String> validarMateriais(List<String> recebidos) {
+        var materiais = recebidos == null ? List.<String>of()
+                : recebidos.stream().map(m -> m == null ? null : m.strip()).toList();
         if (materiais.size() > 50 || materiais.stream().anyMatch(m -> m == null || m.isEmpty() || m.length() > 120)
                 || materiais.stream().filter(m -> m != null).distinct().count() != materiais.size())
             throw ErroPecaException.invalido("materiais", "Informe até 50 materiais válidos, sem repetição e com até 120 caracteres.");
-        String situacao = entrada.situacao() == null ? "publicada" : entrada.situacao();
+        return materiais;
+    }
+
+    private String validarSituacao(String recebida) {
+        String situacao = recebida == null ? "publicada" : recebida;
         if (!Set.of("rascunho", "publicada").contains(situacao))
             throw ErroPecaException.invalido("situacao", "Escolha se a peça será salva como rascunho ou publicada.");
-        BigDecimal preco = entrada.preco() == null ? BigDecimal.ZERO : entrada.preco();
+        return situacao;
+    }
+
+    private BigDecimal validarPreco(BigDecimal recebido, String situacao) {
+        BigDecimal preco = recebido == null ? BigDecimal.ZERO : recebido;
         if (preco.compareTo(BigDecimal.ZERO) < 0 || preco.compareTo(new BigDecimal("1000000")) > 0
                 || preco.stripTrailingZeros().scale() > 2
                 || (situacao.equals("publicada") && preco.signum() == 0))
             throw ErroPecaException.invalido("preco", "Informe um preço de até R$ 1.000.000,00, com até 2 casas decimais. Para publicar, o preço precisa ser maior que zero.");
-        BigDecimal desconto = validarDesconto(entrada.desconto(), preco, situacao);
-        String disponibilidade = entrada.disponibilidade() == null ? "disponivel" : entrada.disponibilidade();
+        return preco;
+    }
+
+    private String validarDisponibilidade(String recebida) {
+        String disponibilidade = recebida == null ? "disponivel" : recebida;
         if (!Set.of("disponivel", "unica", "encomenda").contains(disponibilidade))
             throw ErroPecaException.invalido("disponibilidade", "Escolha uma disponibilidade válida para a peça.");
-        BigDecimal prazo = entrada.prazoProducaoDias();
+        return disponibilidade;
+    }
+
+    private BigDecimal validarPrazo(BigDecimal prazo, String situacao, String disponibilidade) {
         if ((prazo != null && (prazo.stripTrailingZeros().scale() > 0
                 || prazo.compareTo(BigDecimal.ONE) < 0 || prazo.compareTo(new BigDecimal("120")) > 0))
                 || (situacao.equals("publicada") && disponibilidade.equals("encomenda") && prazo == null))
             throw ErroPecaException.invalido("prazoProducaoDias", "Informe um prazo de produção entre 1 e 120 dias.");
-        return new DadosPeca(nome, entrada.tecnica(), entrada.territorio(), entrada.categoria(), entrada.tipo(),
-                historia, materiais, preco, desconto, disponibilidade, prazo, situacao, entrada.fotos(), null,
-                validarMedidas(entrada.medidas()));
+        return prazo;
     }
 
     private BigDecimal validarDesconto(BigDecimal recebido, BigDecimal preco, String situacao) {
