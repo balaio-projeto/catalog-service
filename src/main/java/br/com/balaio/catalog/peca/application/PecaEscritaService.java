@@ -25,6 +25,7 @@ import br.com.balaio.catalog.peca.domain.FotoPeca;
 import br.com.balaio.catalog.peca.domain.MedidasPeca;
 import br.com.balaio.catalog.peca.domain.Peca;
 import br.com.balaio.catalog.peca.application.port.out.ConsultarReferenciasPort;
+import br.com.balaio.catalog.peca.application.port.out.InvalidarVitrinePort;
 
 @Service
 public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCase {
@@ -40,12 +41,20 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
     private final GerenciarPecasPort pecas;
     private final ResolverArtesaoPort artesaos;
     private final ConsultarReferenciasPort referencias;
+    private final InvalidarVitrinePort vitrine;
 
     public PecaEscritaService(GerenciarPecasPort pecas, ResolverArtesaoPort artesaos,
-            ConsultarReferenciasPort referencias) {
+            ConsultarReferenciasPort referencias, InvalidarVitrinePort vitrine) {
         this.pecas = pecas;
         this.artesaos = artesaos;
         this.referencias = referencias;
+        this.vitrine = vitrine;
+    }
+
+    private Peca salvar(Peca peca, List<GerenciarPecasPort.FotoGravacao> fotos) {
+        var salva = pecas.salvar(peca, fotos);
+        vitrine.invalidarAposCommit();
+        return salva;
     }
 
     @Transactional
@@ -63,7 +72,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         var ciclo = new Ciclo(OffsetDateTime.now(ZoneOffset.UTC), null, ordem);
         var avaliacoes = new Avaliacoes(null, null);
         var peca = montar(slug, artesao, contaId, valido, fotos, ciclo, avaliacoes);
-        return pecas.salvar(peca, fotos);
+        return salvar(peca, fotos);
     }
 
     @Transactional
@@ -102,7 +111,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         var peca = montar(slug, atual.artesao(), contaId, dados,
                 fotos == null ? atual.fotos().stream().map(f -> new GerenciarPecasPort.FotoGravacao(f, null, null)).toList() : fotos,
                 ciclo, avaliacoes);
-        return pecas.salvar(peca, fotos);
+        return salvar(peca, fotos);
     }
 
     @Transactional
@@ -114,7 +123,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         if (pecas.possuiReservaAtiva(slug))
             throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Esta peça está reservada ou já foi vendida e não pode ser excluída.");
         if (atual.inativadoEm() != null) return atual;
-        return pecas.salvar(comInativacao(atual, OffsetDateTime.now(ZoneOffset.UTC)), null);
+        return salvar(comInativacao(atual, OffsetDateTime.now(ZoneOffset.UTC)), null);
     }
 
     @Transactional
@@ -126,7 +135,7 @@ public class PecaEscritaService implements CriarPecaUseCase, AtualizarPecaUseCas
         if (pecas.possuiReservaAtiva(slug))
             throw new ErroPecaException(409, "PECA_INDISPONIVEL", null, "Esta peça está reservada ou já foi vendida e não pode ser reativada.");
         if (atual.inativadoEm() == null) return atual;
-        return pecas.salvar(comInativacao(atual, null), null);
+        return salvar(comInativacao(atual, null), null);
     }
 
     private Peca comInativacao(Peca atual, OffsetDateTime inativadoEm) {

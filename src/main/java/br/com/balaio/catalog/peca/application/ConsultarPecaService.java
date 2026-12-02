@@ -3,6 +3,7 @@ package br.com.balaio.catalog.peca.application;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class ConsultarPecaService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CachesCatalogo.RELACIONADAS, key = "#slug + '|' + #limiteSolicitado")
     public List<Peca> relacionadas(String slug, Integer limiteSolicitado) {
         var peca = obter(slug, null);
         int limite = limiteSolicitado == null || limiteSolicitado == 0 ? 3

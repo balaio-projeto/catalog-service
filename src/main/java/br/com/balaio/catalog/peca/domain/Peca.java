@@ -1,5 +1,6 @@
 package br.com.balaio.catalog.peca.domain;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -29,7 +30,7 @@ public record Peca(
         List<FotoPeca> fotos,
         List<String> materiais,
         boolean autentica,
-        MedidasPeca medidas) {
+        MedidasPeca medidas) implements Serializable {
 
     public Peca {
         historia = historia == null ? List.of() : List.copyOf(historia);
